@@ -1,0 +1,1786 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>매출 선행지표 관리 대시보드 v3</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+/* ════════════════════════════════════
+   토큰
+════════════════════════════════════ */
+:root{
+  --bg:     #080e1a;
+  --bg2:    #0f1929;
+  --bg3:    #162033;
+  --bg4:    #1c2a40;
+  --bd:     #1e2f47;
+  --bd2:    #263c5a;
+
+  --tx:     #dde7f5;
+  --tx2:    #6e8aaa;
+  --tx3:    #3a5068;
+
+  /* 지표별 색상 */
+  --pt:     #3b82f6;    /* PT요청 - 파랑 */
+  --qt:     #f59e0b;    /* 견적요청 - 앰버 */
+  --sr:     #10b981;    /* 영업보고 - 에메랄드 */
+  --ci:     #8b5cf6;    /* 소비자문의 - 퍼플 */
+  --bn:     #06b6d4;    /* 공고문 - 시안 */
+
+  --win:    #22c55e;
+  --loss:   #ef4444;
+  --pend:   #f59e0b;
+
+  --r:8px;
+  --sh:0 4px 32px rgba(0,0,0,.55);
+  --tr:all .18s ease;
+  --body:'Pretendard',sans-serif;
+  --mono:'JetBrains Mono',monospace;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--tx);font-family:var(--body);font-size:13px;line-height:1.6}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--bd2);border-radius:3px}
+
+/* ════════════ 헤더 ════════════ */
+header{
+  position:sticky;top:0;z-index:300;
+  height:52px;
+  background:rgba(8,14,26,.92);
+  backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--bd);
+  display:flex;align-items:center;gap:14px;padding:0 20px;
+}
+.h-mark{
+  width:30px;height:30px;flex-shrink:0;
+  background:linear-gradient(135deg,var(--pt),var(--bn));
+  border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:15px;
+}
+.h-title{font-size:14px;font-weight:800;letter-spacing:-.4px}
+.h-pipe{width:1px;height:20px;background:var(--bd)}
+.h-sub{font-size:10px;color:var(--tx2);font-family:var(--mono)}
+.h-sp{flex:1}
+.h-date{font-size:10px;color:var(--tx3);font-family:var(--mono)}
+.h-acts{display:flex;gap:6px}
+
+/* ════════════ 탭 ════════════ */
+.tabs{
+  background:var(--bg2);
+  border-bottom:1px solid var(--bd);
+  display:flex;overflow-x:auto;padding:0 20px;
+  gap:2px;
+}
+.tabs::-webkit-scrollbar{height:2px}
+.tb{
+  padding:10px 16px;font-size:12px;font-weight:600;
+  color:var(--tx2);background:none;border:none;
+  border-bottom:2px solid transparent;
+  cursor:pointer;white-space:nowrap;
+  font-family:var(--body);transition:var(--tr);
+  display:flex;align-items:center;gap:6px;
+}
+.tb:hover{color:var(--tx)}
+.tb.on{color:var(--tx);border-bottom-color:var(--pt)}
+
+/* ════════════ 공통 버튼 ════════════ */
+.btn{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:5px 12px;border-radius:5px;
+  border:1px solid var(--bd2);background:var(--bg3);
+  color:var(--tx);font-size:11px;font-family:var(--body);
+  cursor:pointer;transition:var(--tr);white-space:nowrap;font-weight:500;
+}
+.btn:hover{border-color:var(--pt);color:var(--pt)}
+.btn-p{background:var(--pt);border-color:var(--pt);color:#fff;font-weight:700}
+.btn-p:hover{background:#60a5fa;border-color:#60a5fa;color:#fff}
+
+/* ════════════ 레이아웃 ════════════ */
+main{max-width:1600px;margin:0 auto;padding:18px 18px 60px}
+.tp{display:none}.tp.on{display:block}
+.sec{margin-bottom:22px}
+.st{
+  font-size:10px;font-weight:700;color:var(--tx2);
+  text-transform:uppercase;letter-spacing:1.5px;
+  margin-bottom:10px;display:flex;align-items:center;gap:8px;
+}
+.st::after{content:'';flex:1;height:1px;background:var(--bd)}
+
+/* ════════════ 필터 바 ════════════ */
+.fbar{
+  background:var(--bg2);border:1px solid var(--bd);
+  border-radius:var(--r);padding:11px 14px;
+  display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;
+}
+.fg{display:flex;flex-direction:column;gap:3px;min-width:110px}
+.fg label{font-size:9px;color:var(--tx2);font-weight:700;text-transform:uppercase;letter-spacing:.8px}
+.fg input,.fg select{
+  height:28px;background:var(--bg);border:1px solid var(--bd);
+  border-radius:4px;color:var(--tx);
+  font-size:11px;font-family:var(--body);padding:0 8px;
+  transition:var(--tr);
+}
+.fg input:focus,.fg select:focus{outline:none;border-color:var(--pt);box-shadow:0 0 0 2px rgba(59,130,246,.15)}
+.fa{display:flex;gap:6px;align-items:flex-end;margin-left:auto;flex-shrink:0}
+
+/* ════════════ KPI 카드 ════════════ */
+.kgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.kc{
+  background:var(--bg2);border:1px solid var(--bd);
+  border-radius:var(--r);padding:14px;
+  position:relative;overflow:hidden;transition:var(--tr);
+}
+.kc:hover{border-color:var(--bd2);transform:translateY(-2px);box-shadow:var(--sh)}
+.kc::after{content:'';position:absolute;top:0;left:0;right:0;height:2px}
+.kc-pt::after{background:var(--pt)}
+.kc-qt::after{background:var(--qt)}
+.kc-sr::after{background:var(--sr)}
+.kc-ci::after{background:var(--ci)}
+.kc-bn::after{background:var(--bn)}
+.kc-win::after{background:var(--win)}
+.kc-loss::after{background:var(--loss)}
+.kc-pend::after{background:var(--pend)}
+.kc-gray::after{background:var(--tx3)}
+
+.kl{font-size:9px;font-weight:700;color:var(--tx2);text-transform:uppercase;letter-spacing:.8px;margin-bottom:8px;line-height:1.4}
+.kv{font-family:var(--mono);font-size:26px;font-weight:600;line-height:1;margin-bottom:3px}
+.kc-pt .kv{color:var(--pt)}
+.kc-qt .kv{color:var(--qt)}
+.kc-sr .kv{color:var(--sr)}
+.kc-ci .kv{color:var(--ci)}
+.kc-bn .kv{color:var(--bn)}
+.kc-win .kv{color:var(--win)}
+.kc-loss .kv{color:var(--loss)}
+.kc-pend .kv{color:var(--pend)}
+.kc-gray .kv{color:var(--tx2)}
+.ksub{font-size:10px;color:var(--tx2)}
+.kprog{margin-top:7px;height:3px;background:var(--bg3);border-radius:2px;overflow:hidden}
+.kpf{height:100%;border-radius:2px;transition:width .7s ease}
+.kc-pt .kpf{background:var(--pt)}
+.kc-qt .kpf{background:var(--qt)}
+.kc-sr .kpf{background:var(--sr)}
+.kc-ci .kpf{background:var(--ci)}
+.kc-bn .kpf{background:var(--bn)}
+.kc-win .kpf{background:var(--win)}
+.kc-loss .kpf{background:var(--loss)}
+.kc-pend .kpf{background:var(--pend)}
+
+/* ════════════ 카드 래퍼 ════════════ */
+.card{background:var(--bg2);border:1px solid var(--bd);border-radius:var(--r);overflow:hidden}
+.ch{
+  padding:9px 14px;border-bottom:1px solid var(--bd);
+  font-size:11px;font-weight:700;
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+}
+.ch-l{display:flex;align-items:center;gap:6px}
+.cb{padding:12px 14px}
+
+/* ════════════ 차트 래퍼 ════════════ */
+.cw{position:relative}
+.cw canvas{width:100%!important}
+
+/* ════════════ 그리드 ════════════ */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.g12{display:grid;grid-template-columns:1fr 2fr;gap:12px}
+.g21{display:grid;grid-template-columns:2fr 1fr;gap:12px}
+.g13{display:grid;grid-template-columns:1fr 3fr;gap:12px}
+@media(max-width:1100px){.g3{grid-template-columns:1fr 1fr}}
+@media(max-width:800px){.g2,.g3,.g12,.g21,.g13{grid-template-columns:1fr}}
+
+/* ════════════ 배지 ════════════ */
+.badge{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-width:16px;height:16px;padding:0 4px;
+  border-radius:8px;font-size:9px;font-weight:800;font-family:var(--mono);
+}
+.badge-blue{background:var(--pt);color:#fff}
+.badge-red{background:var(--loss);color:#fff}
+.badge-amber{background:var(--pend);color:#000}
+.badge-green{background:var(--win);color:#fff}
+.badge-gray{background:var(--tx3);color:var(--bg)}
+
+/* ════════════ 전환율 핵심 배너 ════════════ */
+.conv-hero{
+  background:linear-gradient(135deg,rgba(16,185,129,.12) 0%,rgba(6,182,212,.06) 100%);
+  border:1px solid rgba(16,185,129,.3);
+  border-radius:var(--r);
+  padding:14px 18px;
+  display:flex;flex-wrap:wrap;align-items:center;gap:12px;
+}
+.conv-hero-label{font-size:10px;font-weight:700;color:var(--sr);text-transform:uppercase;letter-spacing:1px}
+.conv-hero-val{font-family:var(--mono);font-size:36px;font-weight:700;color:var(--sr);line-height:1}
+.conv-hero-sub{font-size:11px;color:var(--tx2)}
+.conv-hero-note{
+  margin-left:auto;font-size:10px;color:var(--tx2);
+  background:rgba(16,185,129,.08);border-radius:5px;
+  padding:6px 12px;border:1px solid rgba(16,185,129,.2);
+  line-height:1.7;
+}
+
+/* ════════════ 승패 파이 ════════════ */
+.donut-wrap{position:relative;height:160px}
+
+/* ════════════ 등급 배지 ════════════ */
+.grade{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:22px;height:22px;border-radius:4px;
+  font-size:11px;font-weight:800;font-family:var(--mono);
+}
+.grade-A{background:rgba(34,197,94,.2);color:var(--win)}
+.grade-B{background:rgba(59,130,246,.2);color:var(--pt)}
+.grade-C{background:rgba(245,158,11,.2);color:var(--qt)}
+.grade-D{background:rgba(239,68,68,.2);color:var(--loss)}
+
+/* ════════════ 결과 배지 ════════════ */
+.res{
+  display:inline-flex;align-items:center;gap:3px;
+  padding:2px 8px;border-radius:12px;
+  font-size:10px;font-weight:700;font-family:var(--mono);
+}
+.res-WIN{background:rgba(34,197,94,.15);color:var(--win)}
+.res-LOSS{background:rgba(239,68,68,.15);color:var(--loss)}
+.res-PENDING{background:rgba(245,158,11,.15);color:var(--pend)}
+
+/* ════════════ 선행지표 연계 칩 ════════════ */
+.link-chips{display:flex;gap:5px;flex-wrap:wrap}
+.lchip{
+  padding:2px 7px;border-radius:10px;
+  font-size:9px;font-weight:700;letter-spacing:.3px;
+  border:1px solid;
+}
+.lchip-sr{color:var(--sr);border-color:rgba(16,185,129,.4);background:rgba(16,185,129,.08)}
+.lchip-qt{color:var(--qt);border-color:rgba(245,158,11,.4);background:rgba(245,158,11,.08)}
+.lchip-pt{color:var(--pt);border-color:rgba(59,130,246,.4);background:rgba(59,130,246,.08)}
+.lchip-none{color:var(--tx3);border-color:var(--bd);background:transparent}
+
+/* ════════════ 테이블 ════════════ */
+.tw{overflow-x:auto}
+.tbl{width:100%;border-collapse:collapse}
+.tbl thead tr{background:var(--bg3)}
+.tbl th{
+  padding:7px 10px;font-size:9px;font-weight:700;
+  color:var(--tx2);text-transform:uppercase;letter-spacing:.8px;
+  text-align:left;border-bottom:1px solid var(--bd);
+  white-space:nowrap;cursor:pointer;user-select:none;transition:var(--tr);
+}
+.tbl th:hover,.tbl th.sorted{color:var(--pt)}
+.tbl td{
+  padding:7px 10px;border-bottom:1px solid rgba(30,47,71,.5);
+  font-size:12px;vertical-align:middle;
+}
+.tbl tr:last-child td{border-bottom:none}
+.tbl tbody tr:hover td{background:rgba(59,130,246,.03)}
+
+/* ════════════ 검색 ════════════ */
+.srch{
+  background:var(--bg2);border:1px solid var(--bd);
+  border-radius:5px;color:var(--tx);
+  font-size:11px;font-family:var(--body);
+  padding:5px 10px;transition:var(--tr);height:28px;
+  flex:1;min-width:160px;
+}
+.srch:focus{outline:none;border-color:var(--pt)}
+
+/* ════════════ 퍼널 스텝 ════════════ */
+.fstep{display:flex;flex-direction:column;gap:7px}
+.frow{display:flex;align-items:center;gap:8px}
+.flab{width:90px;font-size:10px;color:var(--tx2);text-align:right;flex-shrink:0;line-height:1.3}
+.fbar{flex:1;height:30px;background:var(--bg3);border-radius:4px;overflow:hidden;position:relative}
+.fbfill{height:100%;border-radius:4px;display:flex;align-items:center;padding-right:8px;justify-content:flex-end;transition:width .7s ease}
+.fbval{font-size:10px;font-weight:700;font-family:var(--mono);color:#fff}
+.fconv{font-size:9px;color:var(--tx3);width:45px;text-align:right;flex-shrink:0}
+.farrow{font-size:10px;color:var(--tx3);text-align:center;padding-left:98px}
+
+/* ════════════ 주간/월간 스냅샷 ════════════ */
+.snap-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.snap{background:var(--bg3);border-radius:6px;padding:10px 12px;border-left:2px solid}
+.snap-label{font-size:9px;color:var(--tx2);margin-bottom:4px;font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+.snap-val{font-family:var(--mono);font-size:20px;font-weight:600}
+
+/* ════════════ 지역 칩 ════════════ */
+.region-grid{display:flex;flex-wrap:wrap;gap:7px}
+.rchip{
+  display:flex;align-items:center;gap:5px;
+  background:var(--bg3);border:1px solid var(--bd);
+  border-radius:20px;padding:4px 12px;font-size:11px;
+}
+.rchip .rn{font-family:var(--mono);font-weight:700;color:var(--sr)}
+
+/* ════════════ 데이터 입력 ════════════ */
+.dp{background:var(--bg2);border:1px solid var(--bd);border-radius:var(--r);overflow:hidden}
+.dph{padding:9px 14px;background:var(--bg3);border-bottom:1px solid var(--bd);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.dpb{padding:12px 14px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:600px){.dpb{grid-template-columns:1fr}}
+textarea{
+  width:100%;height:90px;background:var(--bg);
+  border:1px solid var(--bd);border-radius:5px;
+  color:var(--tx);font-family:var(--mono);font-size:11px;
+  padding:7px 9px;resize:vertical;transition:var(--tr);
+}
+textarea:focus{outline:none;border-color:var(--pt);box-shadow:0 0 0 2px rgba(59,130,246,.1)}
+.uz{
+  border:2px dashed var(--bd);border-radius:5px;
+  min-height:90px;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:5px;
+  cursor:pointer;transition:var(--tr);padding:12px;text-align:center;
+}
+.uz:hover{border-color:var(--pt);background:rgba(59,130,246,.04)}
+.uz p{color:var(--tx2);font-size:11px}
+.status-bar{font-size:10px;font-family:var(--mono);padding:6px 14px;border-top:1px solid var(--bd);color:var(--tx2);min-height:28px}
+.status-bar.ok{color:var(--win)}.status-bar.err{color:var(--loss)}
+
+/* ════════════ 공고 선행지표 연계 표 ════════════ */
+.linkage-tbl .l-yes{color:var(--win);font-weight:700}
+.linkage-tbl .l-no{color:var(--tx3)}
+
+/* ════════════ 빈 상태 ════════════ */
+.empty{text-align:center;padding:30px 16px;color:var(--tx2)}
+.empty .ei{font-size:28px;margin-bottom:8px;opacity:.4}
+.empty h3{font-size:13px;margin-bottom:4px;color:var(--tx)}
+.empty p{font-size:11px}
+
+/* ════════════ 페이지네이션 ════════════ */
+.pager{display:flex;justify-content:center;gap:4px;margin-top:12px;flex-wrap:wrap}
+.pg{width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:4px;border:1px solid var(--bd);background:var(--bg2);color:var(--tx2);font-size:11px;cursor:pointer;transition:var(--tr)}
+.pg:hover{border-color:var(--pt);color:var(--pt)}
+.pg.on{background:var(--pt);border-color:var(--pt);color:#fff;font-weight:700}
+.pg:disabled{opacity:.25;cursor:not-allowed}
+
+/* ════════════ 반응형 숨김 ════════════ */
+@media(max-width:768px){
+  header{padding:0 12px}
+  main{padding:12px 10px 40px}
+  .kgrid{grid-template-columns:repeat(2,1fr)}
+  .kv{font-size:20px}
+  .hide-m{display:none!important}
+  .h-pipe,.h-sub{display:none}
+}
+
+/* ════════════ 애니메이션 ════════════ */
+@keyframes fi{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.fi{animation:fi .2s ease forwards}
+
+/* ════════════ 스키마 색상 구분 박스 ════════════ */
+.schema-box{
+  background:var(--bg);border:1px solid var(--bd);border-radius:5px;
+  font-family:var(--mono);font-size:10.5px;line-height:2;
+  color:var(--tx2);padding:12px 14px;overflow-x:auto;
+}
+.sc-common{color:var(--tx2)}
+.sc-pt{color:var(--pt)}
+.sc-qt{color:var(--qt)}
+.sc-sr{color:var(--sr)}
+.sc-ci{color:var(--ci)}
+.sc-bn{color:var(--bn)}
+.sc-comment{color:var(--tx3)}
+
+/* ════════════ 분리선 ════════════ */
+.divider{height:1px;background:var(--bd);margin:14px 0}
+
+/* ════════════ 탭 내부 서브탭 ════════════ */
+.stabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+.stb{
+  padding:5px 14px;border-radius:20px;font-size:11px;font-weight:600;
+  color:var(--tx2);border:1px solid var(--bd);background:var(--bg2);
+  cursor:pointer;transition:var(--tr);font-family:var(--body);
+}
+.stb:hover{color:var(--tx)}
+.stb.on{background:var(--bg4);border-color:var(--pt);color:var(--tx)}
+
+/* ════════════ 인포 박스 ════════════ */
+.info-box{
+  background:rgba(59,130,246,.06);border:1px solid rgba(59,130,246,.2);
+  border-radius:6px;padding:8px 12px;
+  font-size:11px;color:var(--tx2);line-height:1.8;
+}
+.info-box strong{color:var(--pt)}
+</style>
+</head>
+<body>
+
+<!-- ══ 헤더 ══ -->
+<header>
+  <div class="h-mark">📊</div>
+  <div class="h-title">매출 선행지표 관리 대시보드</div>
+  <div class="h-pipe"></div>
+  <div class="h-sub" id="hSub">데이터 없음</div>
+  <div class="h-sp"></div>
+  <div class="h-date" id="hDate"></div>
+  <div class="h-acts">
+    <button class="btn" onclick="loadSample()">📋 샘플</button>
+    <button class="btn btn-p" onclick="doApply()">✔ 적용</button>
+    <button class="btn" style="color:var(--loss);border-color:var(--loss)" onclick="doClear()">✕</button>
+  </div>
+</header>
+
+<!-- ══ 탭 네비 ══ -->
+<nav class="tabs" id="tabNav">
+  <button class="tb on" data-tab="overview">🏠 전체 개요</button>
+  <button class="tb" data-tab="sr">📍 영업보고</button>
+  <button class="tb" data-tab="pt">🎯 PT 요청</button>
+  <button class="tb" data-tab="quote">📄 견적서 요청</button>
+  <button class="tb" data-tab="inquiry">💬 소비자 문의</button>
+  <button class="tb" data-tab="bid">📢 공고문 <span class="badge badge-blue" id="bidBadge">0</span></button>
+  <button class="tb" data-tab="data">⚙ 데이터</button>
+</nav>
+
+<main>
+
+<!-- ════════════════════════════════════════
+     탭 ①: 전체 개요
+════════════════════════════════════════ -->
+<div class="tp on" id="tp-overview">
+
+  <!-- 필터 -->
+  <div class="sec">
+    <div class="st">필터 — 전체 탭 연동</div>
+    <div class="fbar">
+      <div class="fg"><label>시작일</label><input type="date" id="fS" onchange="applyF()"/></div>
+      <div class="fg"><label>종료일</label><input type="date" id="fE" onchange="applyF()"/></div>
+      <div class="fg"><label>공종 대분류</label><select id="fLv1" onchange="applyF()"><option value="">전체</option></select></div>
+      <div class="fg"><label>공종명</label><select id="fTrade" onchange="applyF()"><option value="">전체</option></select></div>
+      <div class="fg"><label>지역</label><select id="fRegion" onchange="applyF()"><option value="">전체</option></select></div>
+      <div class="fg"><label>시공사</label><select id="fContr" onchange="applyF()"><option value="">전체</option></select></div>
+      <div class="fg"><label>고객등급</label><select id="fGrade" onchange="applyF()"><option value="">전체</option></select></div>
+      <div class="fg"><label>담당자</label><select id="fOwner" onchange="applyF()"><option value="">전체</option></select></div>
+      <div class="fa">
+        <button class="btn" onclick="resetF()">↩ 초기화</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 핵심 전환율 배너 -->
+  <div class="sec">
+    <div class="st">핵심 전환율 — 영업보고(전체) → 입찰공고(전체)</div>
+    <div class="conv-hero">
+      <div>
+        <div class="conv-hero-label">영업보고 → 입찰공고 전환율</div>
+        <div class="conv-hero-val" id="heroConv">—</div>
+        <div class="conv-hero-sub" id="heroSub">영업보고 — 건 중 공고 — 건</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <div style="font-size:10px;color:var(--tx2)">🔢 전환 건수</div>
+        <div style="font-family:var(--mono);color:var(--sr)" id="heroDetail">—</div>
+      </div>
+      <div class="conv-hero-note">
+        ✔ <strong>모수 기준</strong><br/>
+        • 영업보고: 전체 공종 포함<br/>
+        • 입찰공고: 전체 공종 포함<br/>
+        • 동일 link_key(현장×공종×시공사) 기준 매칭
+      </div>
+    </div>
+  </div>
+
+  <!-- KPI 스냅샷 -->
+  <div class="sec">
+    <div class="st">KPI 스냅샷</div>
+    <div class="kgrid">
+      <div class="kc kc-sr">
+        <div class="kl">영업보고<br/><span style="font-weight:400;opacity:.7">선행지표 (전체)</span></div>
+        <div class="kv" id="kSR">—</div>
+        <div class="ksub" id="kssSR">프로젝트 — 건</div>
+        <div class="kprog"><div class="kpf" id="kpSR" style="width:0"></div></div>
+      </div>
+      <div class="kc kc-pt">
+        <div class="kl">PT 요청<br/><span style="font-weight:400;opacity:.7">선행지표 (PT채널)</span></div>
+        <div class="kv" id="kPT">—</div>
+        <div class="ksub" id="kssPT">프로젝트 — 건</div>
+        <div class="kprog"><div class="kpf" id="kpPT" style="width:0"></div></div>
+      </div>
+      <div class="kc kc-qt">
+        <div class="kl">견적서 요청<br/><span style="font-weight:400;opacity:.7">선행지표 (옥상방수)</span></div>
+        <div class="kv" id="kQT">—</div>
+        <div class="ksub" id="kssQT">최종본 — 건</div>
+        <div class="kprog"><div class="kpf" id="kpQT" style="width:0"></div></div>
+      </div>
+      <div class="kc kc-ci">
+        <div class="kl">소비자 문의<br/><span style="font-weight:400;opacity:.7">선행지표 (전체)</span></div>
+        <div class="kv" id="kCI">—</div>
+        <div class="ksub" id="kssCI">메이드 — 건</div>
+        <div class="kprog"><div class="kpf" id="kpCI" style="width:0"></div></div>
+      </div>
+      <div class="kc kc-bn">
+        <div class="kl">입찰공고<br/><span style="font-weight:400;opacity:.7">후행지표</span></div>
+        <div class="kv" id="kBN">—</div>
+        <div class="ksub" id="kssBN">낙찰 — 건</div>
+        <div class="kprog"><div class="kpf" id="kpBN" style="width:0"></div></div>
+      </div>
+      <div class="kc kc-win">
+        <div class="kl">낙찰 건수<br/><span style="font-weight:400;opacity:.7">수주 확정</span></div>
+        <div class="kv" id="kWIN">—</div>
+        <div class="ksub" id="kssWIN">낙찰율 —%</div>
+        <div class="kprog"><div class="kpf" id="kpWIN" style="width:0"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 월별 트렌드 + 퍼널 -->
+  <div class="sec">
+    <div class="g21">
+      <div class="card">
+        <div class="ch"><div class="ch-l">📈 월별 선행지표 추이</div></div>
+        <div class="cb"><div class="cw" style="height:200px"><canvas id="trendC"></canvas></div></div>
+      </div>
+      <div class="card">
+        <div class="ch"><div class="ch-l">🔽 핵심 퍼널</div><span style="font-size:9px;color:var(--tx2)">프로젝트(distinct)</span></div>
+        <div class="cb">
+          <div class="fstep" id="overviewFunnel"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 공종별 수치 -->
+  <div class="sec">
+    <div class="st">공종별 지표 수치</div>
+    <div class="g2">
+      <div class="card">
+        <div class="ch"><div class="ch-l">🏗 공종별 이벤트 분포</div></div>
+        <div class="cb"><div class="cw" style="height:200px"><canvas id="tradePieC"></canvas></div></div>
+      </div>
+      <div class="card">
+        <div class="ch"><div class="ch-l">🏗 공종별 영업보고→공고 전환율</div></div>
+        <div class="cb"><div class="cw" style="height:200px"><canvas id="tradeConvC"></canvas></div></div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /overview -->
+
+<!-- ════════════════════════════════════════
+     탭 ②: 영업보고
+════════════════════════════════════════ -->
+<div class="tp" id="tp-sr">
+  <div class="sec">
+    <div class="info-box">
+      📍 <strong>영업보고</strong>는 전체 공종 대상으로 수집되는 <strong>핵심 선행지표</strong>이자
+      <strong>핵심 전환율의 분모</strong>입니다. 영업보고 기록이 있는 단지가 최종 공고까지 이어지는 비율을 공종·지역별로 추적합니다.
+    </div>
+  </div>
+  <div class="sec">
+    <div class="st">영업보고 KPI</div>
+    <div class="kgrid">
+      <div class="kc kc-sr"><div class="kl">전체 영업보고</div><div class="kv" id="sr-total">—</div><div class="ksub">이벤트 건</div></div>
+      <div class="kc kc-sr"><div class="kl">관련 프로젝트</div><div class="kv" id="sr-proj">—</div><div class="ksub">distinct 단지</div></div>
+      <div class="kc kc-sr"><div class="kl">→ 공고 전환</div><div class="kv" id="sr-conv">—</div><div class="ksub" id="sr-conv-pct">전환율 —%</div></div>
+      <div class="kc kc-gray"><div class="kl">→ 공고 미전환</div><div class="kv" id="sr-noconv">—</div><div class="ksub">팔로업 필요</div></div>
+    </div>
+  </div>
+  <div class="sec">
+    <div class="g2">
+      <!-- 공종별 영업보고 수 -->
+      <div class="card">
+        <div class="ch"><div class="ch-l">🏗 공종별 영업보고 건수</div></div>
+        <div class="cb"><div class="cw" style="height:210px"><canvas id="srTradeC"></canvas></div></div>
+      </div>
+      <!-- 지역별 영업보고 -->
+      <div class="card">
+        <div class="ch"><div class="ch-l">📍 지역별 영업보고</div></div>
+        <div class="cb">
+          <div class="region-grid" id="srRegionGrid"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="sec">
+    <div class="g2">
+      <!-- 월별 영업보고 추이 -->
+      <div class="card">
+        <div class="ch"><div class="ch-l">📈 월별 영업보고 추이 (공종별)</div></div>
+        <div class="cb"><div class="cw" style="height:200px"><canvas id="srMonthC"></canvas></div></div>
+      </div>
+      <!-- 영업보고 → 공고 전환 상세 -->
+      <div class="card">
+        <div class="ch"><div class="ch-l">🔄 공종×지역별 전환율 테이블</div></div>
+        <div class="cb">
+          <div class="tw"><table class="tbl" id="srConvTbl">
+            <thead><tr><th>공종</th><th>지역</th><th>영업보고</th><th>공고</th><th>전환율</th></tr></thead>
+            <tbody id="srConvBody"></tbody>
+          </table></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     탭 ③: PT 요청
+════════════════════════════════════════ -->
+<div class="tp" id="tp-pt">
+  <div class="sec">
+    <div class="info-box">
+      🎯 <strong>PT 요청</strong>은 시공사가 우리에게 직접 PT를 요청한 건만 집계됩니다.
+      시공사가 자체 진행하는 PT는 포함되지 않아 <strong>모수 주의</strong>가 필요합니다.
+      공종별 요청 수치와 <strong>PT 승/패 여부</strong>로 영업 효율을 추적합니다.
+    </div>
+  </div>
+  <div class="sec">
+    <div class="st">PT 요청 KPI</div>
+    <div class="kgrid">
+      <div class="kc kc-pt"><div class="kl">전체 PT 요청</div><div class="kv" id="pt-total">—</div><div class="ksub">이벤트 건</div></div>
+      <div class="kc kc-win"><div class="kl">PT 승 (WIN)</div><div class="kv" id="pt-win">—</div><div class="ksub" id="pt-win-pct">승률 —%</div></div>
+      <div class="kc kc-loss"><div class="kl">PT 패 (LOSS)</div><div class="kv" id="pt-loss">—</div><div class="ksub" id="pt-loss-pct">패률 —%</div></div>
+      <div class="kc kc-pend"><div class="kl">결과 대기</div><div class="kv" id="pt-pend">—</div><div class="ksub">PENDING</div></div>
+    </div>
+  </div>
+  <div class="sec">
+    <div class="g3">
+      <!-- 공종별 PT 수 -->
+      <div class="card">
+        <div class="ch"><div class="ch-l">🏗 공종별 PT 요청</div></div>
+        <div class="cb"><div class="cw" style="height:200px"><canvas id="ptTradeC"></canvas></div></div>
+      </div>
+      <!-- 승패 도넛 -->
+      <div class="card">
+        <div class="ch"><div class="ch-l">🏆 PT 승패 현황</div></div>
+        <div class="cb">
+          <div class="donut-wrap"><canvas id="ptResultC"></canvas></div>
+          <div id="ptResultLeg" style="display:flex;justify-content:center;gap:12px;margin-top:8px;font-size:10px;color:var(--tx2)"></div>
+        </div>
+      </div>
+      <!-- 담당자별 승률 -->
+      <div class="card">
+        <div class="ch"><div class="ch-l">👤 담당자별 PT 승률</div></div>
+        <div class="cb"><div class="cw" style="height:200px"><canvas id="ptOwnerC"></canvas></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="sec">
+    <div class="card">
+      <div class="ch">
+        <div class="ch-l">📋 PT 요청 상세 리스트</div>
+        <div style="display:flex;gap:6px"><input class="srch" id="ptSearch" placeholder="검색..." oninput="renderPtTbl()" style="width:150px"/></div>
+      </div>
+      <div class="cb tw"><table class="tbl">
+        <thead><tr>
+          <th onclick="sortTbl('pt','site_name_std')">현장</th>
+          <th onclick="sortTbl('pt','trade_name_std')">공종</th>
+          <th onclick="sortTbl('pt','contractor_name_std')">시공사</th>
+          <th>고객등급</th>
+          <th onclick="sortTbl('pt','event_date')">요청일</th>
+          <th onclick="sortTbl('pt','pt_result')">결과</th>
+          <th onclick="sortTbl('pt','owner')">담당자</th>
+        </tr></thead>
+        <tbody id="ptBody"></tbody>
+      </table></div>
+      <div class="pager" id="ptPager"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     탭 ④: 견적서 요청
+════════════════════════════════════════ -->
+<div class="tp" id="tp-quote">
+  <div class="sec">
+    <div class="info-box">
+      📄 <strong>견적서(내역서) 요청</strong>은 현재 <strong>옥상방수 공종만</strong> 집계됩니다.
+      초안본(DRAFT) 발행 후 최종본(FINAL) 발행까지의 이력과,
+      요청 시공사의 <strong>고객군 등급</strong>을 기준으로 품질을 분석합니다.
+    </div>
+  </div>
+  <div class="sec">
+    <div class="st">견적서 요청 KPI</div>
+    <div class="kgrid">
+      <div class="kc kc-qt"><div class="kl">전체 견적 요청</div><div class="kv" id="qt-total">—</div><div class="ksub">이벤트 건</div></div>
+      <div class="kc kc-qt"><div class="kl">초안본 (DRAFT)</div><div class="kv" id="qt-draft">—</div><div class="ksub">발행 건</div></div>
+      <div class="kc kc-win"><div class="kl">최종본 (FINAL)</div><div class="kv" id="qt-final">—</div><div class="ksub" id="qt-final-pct">최종발행율 —%</div></div>
+      <div class="kc kc-gray"><div class="kl">초안→최종 전환</div><div class="kv" id="qt-draft-conv">—</div><div class="ksub">단지 기준</div></div>
+    </div>
+  </div>
+  <div class="sec">
+    <div class="g3">
+      <!-- 고객등급별 분포 -->
+      <div class="card">
+        <div class="ch"><div class="ch-l">⭐ 시공사 등급별 견적 요청</div></div>
+        <div class="cb">
+          <div class="donut-wrap"><canvas id="qtGradeC"></canvas></div>
+          <div id="qtGradeLeg" style="display:flex;justify-content:center;gap:10px;margin-top:8px;font-size:10px;color:var(--tx2)"></div>
+        </div>
+      </div>
+      <!-- 초안→최종 전환율 (등급별) -->
+      <div class="card">
+        <div class="ch"><div class="ch-l">📊 등급별 초안→최종 전환율</div></div>
+        <div class="cb"><div class="cw" style="height:200px"><canvas id="qtGradeConvC"></canvas></div></div>
+      </div>
+      <!-- 월별 견적 요청 -->
+      <div class="card">
+        <div class="ch"><div class="ch-l">📈 월별 견적 요청 추이</div></div>
+        <div class="cb"><div class="cw" style="height:200px"><canvas id="qtMonthC"></canvas></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="sec">
+    <div class="card">
+      <div class="ch">
+        <div class="ch-l">📋 견적서 발행 이력</div>
+        <div style="font-size:9px;color:var(--tx2)">초안→최종 발행 추적</div>
+      </div>
+      <div class="cb tw"><table class="tbl">
+        <thead><tr>
+          <th>현장</th><th>시공사</th><th>등급</th>
+          <th>초안</th><th>최종</th><th>전환</th><th>담당자</th>
+        </tr></thead>
+        <tbody id="qtBody"></tbody>
+      </table></div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     탭 ⑤: 소비자 문의
+════════════════════════════════════════ -->
+<div class="tp" id="tp-inquiry">
+  <div class="sec">
+    <div class="info-box">
+      💬 <strong>소비자(건물주/관리자) 견적 문의</strong>는 B2C 수요를 직접 측정합니다.
+      공종별 문의량과 함께, 응대 담당자별 <strong>메이드(성사) 여부</strong> 및
+      최종 <strong>입찰공고 전환율</strong>을 추적합니다.
+    </div>
+  </div>
+  <div class="sec">
+    <div class="st">소비자 문의 KPI</div>
+    <div class="kgrid">
+      <div class="kc kc-ci"><div class="kl">전체 문의</div><div class="kv" id="ci-total">—</div><div class="ksub">이벤트 건</div></div>
+      <div class="kc kc-win"><div class="kl">메이드 성사</div><div class="kv" id="ci-made">—</div><div class="ksub" id="ci-made-pct">메이드율 —%</div></div>
+      <div class="kc kc-bn"><div class="kl">공고 전환</div><div class="kv" id="ci-bid">—</div><div class="ksub" id="ci-bid-pct">전환율 —%</div></div>
+      <div class="kc kc-gray"><div class="kl">미성사</div><div class="kv" id="ci-unmade">—</div><div class="ksub">팔로업 필요</div></div>
+    </div>
+  </div>
+  <div class="sec">
+    <div class="g3">
+      <!-- 공종별 문의량 -->
+      <div class="card">
+        <div class="ch"><div class="ch-l">🏗 공종별 소비자 문의</div></div>
+        <div class="cb"><div class="cw" style="height:200px"><canvas id="ciTradeC"></canvas></div></div>
+      </div>
+      <!-- 담당자별 메이드율 -->
+      <div class="card">
+        <div class="ch"><div class="ch-l">👤 담당자별 메이드율</div></div>
+        <div class="cb"><div class="cw" style="height:200px"><canvas id="ciOwnerC"></canvas></div></div>
+      </div>
+      <!-- 채널별 전환율 -->
+      <div class="card">
+        <div class="ch"><div class="ch-l">📡 채널별 문의 & 전환율</div></div>
+        <div class="cb"><div class="cw" style="height:200px"><canvas id="ciChannelC"></canvas></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     탭 ⑥: 공고문 (후행지표)
+════════════════════════════════════════ -->
+<div class="tp" id="tp-bid">
+  <div class="sec">
+    <div class="info-box">
+      📢 <strong>입찰공고</strong>는 후행지표이자 <strong>매출 직전 신호</strong>입니다.
+      공종별 수치·낙찰율·시공사 고객등급별 분포와 함께,
+      해당 단지에 <strong>선행지표(영업보고/견적서/PT) 이력이 있는지</strong>를 반드시 확인합니다.
+      선행 이력이 있는 공고일수록 낙찰 가능성이 높습니다.
+    </div>
+  </div>
+  <div class="sec">
+    <div class="st">공고문 KPI</div>
+    <div class="kgrid">
+      <div class="kc kc-bn"><div class="kl">전체 공고</div><div class="kv" id="bn-total">—</div><div class="ksub">이벤트 건</div></div>
+      <div class="kc kc-win"><div class="kl">낙찰 (WIN)</div><div class="kv" id="bn-win">—</div><div class="ksub" id="bn-win-pct">낙찰율 —%</div></div>
+      <div class="kc kc-loss"><div class="kl">미낙찰 (LOSS)</div><div class="kv" id="bn-loss">—</div><div class="ksub" id="bn-loss-pct">미낙찰율 —%</div></div>
+      <div class="kc kc-pend"><div class="kl">결과 대기</div><div class="kv" id="bn-pend">—</div><div class="ksub">PENDING</div></div>
+      <div class="kc kc-sr"><div class="kl">선행이력 있음</div><div class="kv" id="bn-linked">—</div><div class="ksub" id="bn-linked-pct">전체 공고 중 —%</div></div>
+      <div class="kc kc-win"><div class="kl">선행이력 낙찰율</div><div class="kv" id="bn-linked-win">—</div><div class="ksub">선행이력 있는 건의 낙찰</div></div>
+    </div>
+  </div>
+  <div class="sec">
+    <div class="g2">
+      <!-- 공종별 공고 수 + 낙찰율 -->
+      <div class="card">
+        <div class="ch"><div class="ch-l">🏗 공종별 공고 수 & 낙찰율</div></div>
+        <div class="cb"><div class="cw" style="height:210px"><canvas id="bnTradeC"></canvas></div></div>
+      </div>
+      <!-- 고객등급별 공고 분포 -->
+      <div class="card">
+        <div class="ch"><div class="ch-l">⭐ 시공사 고객등급별 공고</div></div>
+        <div class="cb"><div class="cw" style="height:210px"><canvas id="bnGradeC"></canvas></div></div>
+      </div>
+    </div>
+  </div>
+  <!-- 선행지표 연계 테이블 -->
+  <div class="sec">
+    <div class="st">선행지표 연계 현황 — 공고 발생 단지의 사전 접점 이력</div>
+    <div class="card">
+      <div class="ch">
+        <div class="ch-l">📋 공고 단지별 선행지표 이력</div>
+        <div style="display:flex;gap:6px;align-items:center">
+          <span style="font-size:9px;color:var(--tx2)">선행이력이 있는 단지는 낙찰 가능성↑</span>
+          <input class="srch" id="bnSearch" placeholder="검색..." oninput="renderBnTbl()" style="width:120px"/>
+        </div>
+      </div>
+      <div class="cb tw linkage-tbl"><table class="tbl">
+        <thead><tr>
+          <th>현장</th>
+          <th>공종</th>
+          <th>시공사</th>
+          <th>등급</th>
+          <th>공고일</th>
+          <th>결과</th>
+          <th>영업보고<br/>이력</th>
+          <th>견적서<br/>발행</th>
+          <th>PT<br/>요청</th>
+          <th>선행<br/>점수</th>
+          <th>담당자</th>
+        </tr></thead>
+        <tbody id="bnBody"></tbody>
+      </table></div>
+      <div class="pager" id="bnPager"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     탭 ⑦: 데이터 & 스키마
+════════════════════════════════════════ -->
+<div class="tp" id="tp-data">
+  <div class="sec">
+    <div class="st">데이터 입력</div>
+    <div class="dp">
+      <div class="dph">
+        <span style="font-size:12px;font-weight:700">JSON 붙여넣기 또는 파일 업로드</span>
+        <button class="btn btn-p" onclick="doApply()">✔ 데이터 적용</button>
+      </div>
+      <div class="dpb">
+        <div>
+          <label style="display:block;font-size:9px;color:var(--tx2);margin-bottom:4px;text-transform:uppercase;letter-spacing:.7px">JSON 직접 입력</label>
+          <textarea id="jsonIn" placeholder='[{"event_id":"E001","event_type":"SALES_REPORT",...}]'></textarea>
+        </div>
+        <div>
+          <label style="display:block;font-size:9px;color:var(--tx2);margin-bottom:4px;text-transform:uppercase;letter-spacing:.7px">파일 업로드</label>
+          <div class="uz" onclick="document.getElementById('fi').click()" id="dz">
+            <div style="font-size:22px">📂</div>
+            <p>클릭 또는 <strong style="color:var(--pt)">드래그 앤 드롭</strong></p>
+            <p style="font-size:9px;color:var(--tx3)">.json 파일</p>
+          </div>
+          <input type="file" id="fi" accept=".json" onchange="handleFile(event)" style="display:none"/>
+        </div>
+      </div>
+      <div class="status-bar" id="statusBar">샘플 데이터를 로드하거나 JSON을 직접 입력해 주세요.</div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="st">확장 스키마 (v3)</div>
+    <div class="card">
+      <div class="ch"><div class="ch-l">📐 이벤트 데이터 스키마 — 지표별 전용 필드 포함</div></div>
+      <div class="cb">
+        <pre class="schema-box"><span class="sc-comment">// ─── 공통 필드 (모든 event_type) ───────────────────────</span>
+<span class="sc-common">{
+  "event_id":           "E001",
+  "event_date":         "2026-03-15",     </span><span class="sc-comment">// YYYY-MM-DD</span><span class="sc-common">
+  "event_type":         "SALES_REPORT",   </span><span class="sc-comment">// SALES_REPORT | PT | QUOTE | CONSUMER_INQUIRY | BID_NOTICE</span><span class="sc-common">
+  "channel":            "email",          </span><span class="sc-comment">// kakao | email | web | phone | referral</span><span class="sc-common">
+  "region":             "서울 강남",      </span><span class="sc-comment">// 지역 (영업보고, 공고 분석용) ★신규</span><span class="sc-common">
+  "trade_code":         "TR001",
+  "trade_lv1":          "옥상방수",       </span><span class="sc-comment">// 옥상방수|균열보수/재도장|지하주차장|아스콘|보도블럭|복합공종</span><span class="sc-common">
+  "trade_name_std":     "옥상 방수",
+  "contractor_id":      "C001",
+  "contractor_name_std":"(주)한국방수",
+  "contractor_grade":   "A",              </span><span class="sc-comment">// 시공사 고객등급: A|B|C|D ★신규 (견적, 공고 분석 핵심)</span><span class="sc-common">
+  "site_id":            "S001",
+  "site_name_std":      "반포 자이 1단지",
+  "requester_type":     "시공사",
+  "owner":              "홍길동",         </span><span class="sc-comment">// 담당자 (소비자 문의 탭에서 메이드율 분석)</span><span class="sc-common">
+  "amount_expected":    25000000,
+  "link_key":           "S001|TR001|C001",</span><span class="sc-comment">// 프로젝트 연결키 — 선행지표 연계의 핵심</span><span class="sc-common">
+
+  </span><span class="sc-comment">// ─── PT 요청 전용 ────────────────────────────────────</span><span class="sc-pt">
+  "pt_result":          "WIN",            </span><span class="sc-comment">// WIN | LOSS | PENDING ★신규 (승패 분석)</span><span class="sc-pt">
+
+  </span><span class="sc-comment">// ─── 견적서 요청 전용 (옥상방수만) ─────────────────</span><span class="sc-qt">
+  "quote_version":      "FINAL",          </span><span class="sc-comment">// DRAFT | FINAL ★신규 (초안→최종 이력 추적)</span><span class="sc-qt">
+  "quote_seq":          2,                </span><span class="sc-comment">// 발행 순번 (1=초안, 2=최종 등)</span><span class="sc-qt">
+
+  </span><span class="sc-comment">// ─── 소비자 문의 전용 ───────────────────────────────</span><span class="sc-ci">
+  "inquiry_made":       true,             </span><span class="sc-comment">// 성사 여부 ★신규 (담당자별 메이드율 핵심)</span><span class="sc-ci">
+
+  </span><span class="sc-comment">// ─── 공고문 전용 ────────────────────────────────────</span><span class="sc-bn">
+  "bid_result":         "WIN",            </span><span class="sc-comment">// WIN | LOSS | PENDING ★신규 (낙찰율 핵심)</span><span class="sc-bn">
+  "bid_amount":         23000000,         </span><span class="sc-comment">// 낙찰 금액 (실제 수주시)</span><span class="sc-bn">
+  "has_sales_report":   true,             </span><span class="sc-comment">// 이 단지 사전 영업보고 이력 있음 ★신규 (선행연계)</span><span class="sc-bn">
+  "has_quote":          true,             </span><span class="sc-comment">// 이 단지 견적서 발행 이력 있음 ★신규 (선행연계)</span><span class="sc-bn">
+  "has_pt":             false             </span><span class="sc-comment">// 이 단지 PT 요청 이력 있음 ★신규 (선행연계)</span>
+}</pre>
+      </div>
+    </div>
+  </div>
+</div>
+
+</main>
+
+<script>
+/* ══════════════════════════════════════════
+   상수 & 상태
+══════════════════════════════════════════ */
+const ET_COLOR = {
+  SALES_REPORT:     '#10b981',
+  PT:               '#3b82f6',
+  QUOTE:            '#f59e0b',
+  CONSUMER_INQUIRY: '#8b5cf6',
+  BID_NOTICE:       '#06b6d4',
+};
+const GRADE_COLOR = { A:'#22c55e', B:'#3b82f6', C:'#f59e0b', D:'#ef4444' };
+const CHARTS = {};
+
+let RAW = [], FILT = [], PROJS = {};
+
+// 테이블 정렬
+const TSORT = { pt:{ k:'event_date', d:-1 }, bn:{ k:'event_date', d:-1 } };
+const TPAGE = { pt:1, bn:1 };
+const PAGE = 15;
+
+/* ══════════════════════════════════════════
+   탭 전환
+══════════════════════════════════════════ */
+document.querySelectorAll('.tb').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('.tb').forEach(x => x.classList.remove('on'));
+    document.querySelectorAll('.tp').forEach(x => x.classList.remove('on'));
+    b.classList.add('on');
+    document.getElementById('tp-' + b.dataset.tab).classList.add('on');
+    Object.values(CHARTS).forEach(c => c && c.resize && c.resize());
+  });
+});
+
+/* ══════════════════════════════════════════
+   날짜
+══════════════════════════════════════════ */
+(function(){
+  const d = new Date();
+  document.getElementById('hDate').textContent =
+    d.getFullYear() + '.' + p2(d.getMonth()+1) + '.' + p2(d.getDate());
+})();
+function p2(n){ return String(n).padStart(2,'0'); }
+
+/* ══════════════════════════════════════════
+   데이터 입력
+══════════════════════════════════════════ */
+function doApply() {
+  const raw = document.getElementById('jsonIn').value.trim();
+  if (!raw) { st('err','⚠ JSON을 입력하세요'); return; }
+  try { load(JSON.parse(raw)); } catch(e) { st('err','❌ ' + e.message); }
+}
+function handleFile(e) {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = ev => { try { load(JSON.parse(ev.target.result)); document.getElementById('jsonIn').value = ev.target.result; } catch(err){ st('err','❌'+err.message); }};
+  r.readAsText(f);
+}
+// 드래그앤드롭
+(function(){
+  const z = document.getElementById('dz');
+  z.addEventListener('dragover', e=>{ e.preventDefault(); z.style.borderColor='var(--pt)'; });
+  z.addEventListener('dragleave', ()=>{ z.style.borderColor=''; });
+  z.addEventListener('drop', e=>{ e.preventDefault(); z.style.borderColor='';
+    const f = e.dataTransfer.files[0];
+    if (f && f.name.endsWith('.json')) { const r=new FileReader(); r.onload=ev=>{ try{load(JSON.parse(ev.target.result));}catch(err){st('err','❌'+err.message);}}; r.readAsText(f); }
+  });
+})();
+function doClear(){ RAW=[];FILT=[];PROJS={}; buildOpts(); applyF(); st('','초기화되었습니다.'); }
+function load(data) {
+  if (!Array.isArray(data)||!data.length){ st('err','⚠ 유효한 배열이 아닙니다'); return; }
+  RAW = data;
+  buildOpts();
+  applyF();
+  st('ok', `✅ ${data.length}건 로드 완료`);
+  document.getElementById('hSub').textContent = `${data.length}건 로드됨`;
+}
+
+/* ══════════════════════════════════════════
+   필터 옵션 빌드
+══════════════════════════════════════════ */
+function buildOpts() {
+  const map = {
+    fLv1:    'trade_lv1',
+    fTrade:  'trade_name_std',
+    fRegion: 'region',
+    fContr:  'contractor_name_std',
+    fGrade:  'contractor_grade',
+    fOwner:  'owner',
+  };
+  for (const [id, field] of Object.entries(map)) {
+    const sel = document.getElementById(id);
+    const cur = sel.value;
+    const vals = [...new Set(RAW.map(d=>d[field]).filter(Boolean))].sort();
+    sel.innerHTML = '<option value="">전체</option>' + vals.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');
+    if (vals.includes(cur)) sel.value = cur;
+  }
+  if (RAW.length) {
+    const dates = RAW.map(d=>d.event_date).filter(Boolean).sort();
+    const fS=document.getElementById('fS'), fE=document.getElementById('fE');
+    if (!fS.value) fS.value = dates[0];
+    if (!fE.value) fE.value = dates[dates.length-1];
+  }
+}
+function resetF() {
+  ['fLv1','fTrade','fRegion','fContr','fGrade','fOwner'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('fS').value='';
+  document.getElementById('fE').value='';
+  applyF();
+}
+
+/* ══════════════════════════════════════════
+   필터 적용
+══════════════════════════════════════════ */
+function applyF() {
+  const fS = document.getElementById('fS').value;
+  const fE = document.getElementById('fE').value;
+  const v  = id => document.getElementById(id).value;
+
+  FILT = RAW.filter(d => {
+    if (fS && d.event_date < fS) return false;
+    if (fE && d.event_date > fE) return false;
+    if (v('fLv1')    && d.trade_lv1           !== v('fLv1'))    return false;
+    if (v('fTrade')  && d.trade_name_std       !== v('fTrade'))  return false;
+    if (v('fRegion') && d.region               !== v('fRegion')) return false;
+    if (v('fContr')  && d.contractor_name_std  !== v('fContr'))  return false;
+    if (v('fGrade')  && d.contractor_grade     !== v('fGrade'))  return false;
+    if (v('fOwner')  && d.owner                !== v('fOwner'))  return false;
+    return true;
+  });
+
+  buildProjs();
+  renderAll();
+}
+
+/* ══════════════════════════════════════════
+   프로젝트 집계
+══════════════════════════════════════════ */
+function buildProjs() {
+  PROJS = {};
+  for (const ev of FILT) {
+    const key = ev.link_key || (ev.site_id+'|'+ev.trade_code+'|'+ev.contractor_id);
+    if (!PROJS[key]) {
+      PROJS[key] = {
+        link_key: key,
+        site_name_std:       ev.site_name_std||'',
+        trade_lv1:           ev.trade_lv1||'',
+        trade_name_std:      ev.trade_name_std||'',
+        contractor_name_std: ev.contractor_name_std||'',
+        contractor_grade:    ev.contractor_grade||'',
+        region:              ev.region||'',
+        owner:               ev.owner||'',
+        amount_expected:     ev.amount_expected||0,
+        events:[],
+        types: new Set(),
+      };
+    }
+    PROJS[key].events.push(ev);
+    PROJS[key].types.add(ev.event_type);
+    if (ev.owner) PROJS[key].owner=ev.owner;
+    if (ev.contractor_grade) PROJS[key].contractor_grade=ev.contractor_grade;
+  }
+}
+
+/* ══════════════════════════════════════════
+   전체 렌더
+══════════════════════════════════════════ */
+function renderAll() {
+  renderOverview();
+  renderSR();
+  renderPT();
+  renderQuote();
+  renderInquiry();
+  renderBid();
+}
+
+/* ══════════════════════════════════════════
+   개요 탭
+══════════════════════════════════════════ */
+function renderOverview() {
+  const all = Object.values(PROJS);
+
+  // 핵심 전환율: 영업보고 있는 프로젝트 중 공고까지 간 것
+  const srProj  = all.filter(p=>p.types.has('SALES_REPORT')).length;
+  const bnProj  = all.filter(p=>p.types.has('SALES_REPORT')&&p.types.has('BID_NOTICE')).length;
+  const convPct = srProj>0 ? (bnProj/srProj*100).toFixed(1) : 0;
+  setText('heroConv', convPct+'%');
+  setText('heroSub',  `영업보고 ${srProj}건 중 공고 ${bnProj}건`);
+  setText('heroDetail', `${bnProj} / ${srProj} 프로젝트`);
+
+  // KPI
+  const types = ['SALES_REPORT','PT','QUOTE','CONSUMER_INQUIRY','BID_NOTICE'];
+  const ids   = ['kSR','kPT','kQT','kCI','kBN'];
+  const subIds= ['kssSR','kssPT','kssQT','kssCI','kssBN'];
+  types.forEach((t,i) => {
+    const evCnt = FILT.filter(d=>d.event_type===t).length;
+    const prCnt = all.filter(p=>p.types.has(t)).length;
+    setText(ids[i], evCnt.toLocaleString());
+  });
+  // 견적 최종본
+  const qtFinal = FILT.filter(d=>d.event_type==='QUOTE'&&d.quote_version==='FINAL').length;
+  setText('kssQT', `최종본 ${qtFinal}건`);
+  // 소비자문의 메이드
+  const ciMade = FILT.filter(d=>d.event_type==='CONSUMER_INQUIRY'&&d.inquiry_made===true).length;
+  setText('kssCI', `메이드 ${ciMade}건`);
+  // 낙찰
+  const bnWin = FILT.filter(d=>d.event_type==='BID_NOTICE'&&d.bid_result==='WIN').length;
+  const bnTot = FILT.filter(d=>d.event_type==='BID_NOTICE').length;
+  setText('kssBN', `낙찰 ${bnWin}건`);
+  setText('kWIN', bnWin.toLocaleString());
+  setText('kssWIN', `낙찰율 ${bnTot>0?(bnWin/bnTot*100).toFixed(1):0}%`);
+  setBar('kpSR', srProj, srProj||1);
+  setBar('kpBN', bnProj, srProj||1);
+
+  // 배지
+  document.getElementById('bidBadge').textContent = bnTot;
+
+  // 퍼널
+  const funnelData = [
+    { label:'영업보고', n: srProj, col:'var(--sr)' },
+    { label:'견적 요청', n: all.filter(p=>p.types.has('SALES_REPORT')&&p.types.has('QUOTE')).length, col:'var(--qt)' },
+    { label:'입찰공고', n: bnProj, col:'var(--bn)' },
+  ];
+  const maxN = funnelData[0].n || 1;
+  document.getElementById('overviewFunnel').innerHTML = funnelData.map((f,i)=>{
+    const prev = i>0 ? funnelData[i-1].n : f.n;
+    const conv = i>0&&prev>0 ? (f.n/prev*100).toFixed(1)+'%' : '';
+    const arrow = i>0 ? `<div class="farrow">↓ ${conv}</div>` : '';
+    return arrow + `<div class="frow">
+      <div class="flab">${f.label}</div>
+      <div class="fbar"><div class="fbfill" style="width:${Math.max(f.n/maxN*100,2)}%;background:${f.col}">
+        <span class="fbval">${f.n}</span>
+      </div></div>
+    </div>`;
+  }).join('');
+
+  // 월별 트렌드
+  const months = [...new Set(FILT.map(d=>d.event_date?.slice(0,7)).filter(Boolean))].sort();
+  buildChart('trendC','line',{
+    labels: months,
+    datasets: Object.entries(ET_COLOR).map(([t,col])=>({
+      label: {SALES_REPORT:'영업보고',PT:'PT요청',QUOTE:'견적요청',CONSUMER_INQUIRY:'소비자문의',BID_NOTICE:'공고'}[t]||t,
+      data: months.map(m=>FILT.filter(d=>d.event_type===t&&d.event_date?.startsWith(m)).length),
+      borderColor:col, backgroundColor:col+'22', tension:.4, fill:false, pointRadius:3,
+    }))
+  },{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{labels:{color:'#6e8aaa',font:{size:10},boxWidth:10}}},
+    scales:{
+      x:{grid:{color:'rgba(30,47,71,.5)'},ticks:{color:'#6e8aaa',font:{size:9}}},
+      y:{beginAtZero:true,grid:{color:'rgba(30,47,71,.5)'},ticks:{color:'#6e8aaa',font:{size:9},precision:0}},
+    }
+  });
+
+  // 공종별 분포 도넛
+  const trades = uniq(FILT,'trade_lv1');
+  const trColors = ['#3b82f6','#f59e0b','#10b981','#8b5cf6','#06b6d4','#f97316','#ef4444'];
+  buildChart('tradePieC','doughnut',{
+    labels:trades,
+    datasets:[{data:trades.map(t=>FILT.filter(d=>d.trade_lv1===t).length),backgroundColor:trColors,borderWidth:0}]
+  },{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right',labels:{color:'#6e8aaa',font:{size:10},boxWidth:10}}},cutout:'60%'});
+
+  // 공종별 전환율
+  const all2 = Object.values(PROJS);
+  buildChart('tradeConvC','bar',{
+    labels:trades,
+    datasets:[{
+      label:'영업보고→공고 전환율(%)',
+      data:trades.map(tr=>{
+        const srN=all2.filter(p=>(p.trade_lv1===tr||p.trade_name_std===tr)&&p.types.has('SALES_REPORT')).length;
+        const bnN=all2.filter(p=>(p.trade_lv1===tr||p.trade_name_std===tr)&&p.types.has('SALES_REPORT')&&p.types.has('BID_NOTICE')).length;
+        return srN>0?+(bnN/srN*100).toFixed(1):0;
+      }),
+      backgroundColor:trColors.map(c=>c+'44'),borderColor:trColors,borderWidth:2,borderRadius:4,
+    }]
+  },{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false}},
+    scales:{
+      x:{grid:{display:false},ticks:{color:'#6e8aaa',font:{size:9}}},
+      y:{beginAtZero:true,max:100,ticks:{color:'#6e8aaa',font:{size:9},callback:v=>v+'%'},grid:{color:'rgba(30,47,71,.5)'}},
+    }
+  });
+}
+
+/* ══════════════════════════════════════════
+   영업보고 탭
+══════════════════════════════════════════ */
+function renderSR() {
+  const srEvs  = FILT.filter(d=>d.event_type==='SALES_REPORT');
+  const all    = Object.values(PROJS);
+  const srProj = all.filter(p=>p.types.has('SALES_REPORT'));
+  const convN  = srProj.filter(p=>p.types.has('BID_NOTICE')).length;
+  const convPct= srProj.length>0?(convN/srProj.length*100).toFixed(1):0;
+
+  setText('sr-total', srEvs.length.toLocaleString());
+  setText('sr-proj',  srProj.length.toLocaleString());
+  setText('sr-conv',  convN.toLocaleString());
+  setText('sr-conv-pct', `전환율 ${convPct}%`);
+  setText('sr-noconv', (srProj.length-convN).toLocaleString());
+
+  // 공종별
+  const trades = uniq(srEvs,'trade_lv1');
+  buildChart('srTradeC','bar',{
+    labels:trades,
+    datasets:[{
+      label:'영업보고 건수',
+      data:trades.map(t=>srEvs.filter(d=>d.trade_lv1===t).length),
+      backgroundColor:'#10b98144',borderColor:'#10b981',borderWidth:2,borderRadius:4,
+    }]
+  },{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false}},
+    scales:{
+      x:{grid:{display:false},ticks:{color:'#6e8aaa',font:{size:9}}},
+      y:{beginAtZero:true,grid:{color:'rgba(30,47,71,.5)'},ticks:{color:'#6e8aaa',font:{size:9},precision:0}},
+    }
+  });
+
+  // 지역별 칩
+  const regions = uniq(srEvs,'region');
+  document.getElementById('srRegionGrid').innerHTML = regions.map(r=>{
+    const cnt = srEvs.filter(d=>d.region===r).length;
+    const bnCnt = all.filter(p=>p.region===r&&p.types.has('SALES_REPORT')&&p.types.has('BID_NOTICE')).length;
+    const srCnt = all.filter(p=>p.region===r&&p.types.has('SALES_REPORT')).length;
+    const conv  = srCnt>0?(bnCnt/srCnt*100).toFixed(0):0;
+    return `<div class="rchip">
+      <span>${esc(r)}</span>
+      <span class="rn">${cnt}</span>
+      <span style="font-size:9px;color:var(--tx3)">→공고${conv}%</span>
+    </div>`;
+  }).join('');
+
+  // 월별 (공종별 스택)
+  const months = uniqSorted(srEvs,'event_date','slice',7);
+  buildChart('srMonthC','bar',{
+    labels:months,
+    datasets:trades.map((t,i)=>({
+      label:t,
+      data:months.map(m=>srEvs.filter(d=>d.trade_lv1===t&&d.event_date?.startsWith(m)).length),
+      backgroundColor:(['#10b981','#3b82f6','#f59e0b','#8b5cf6','#06b6d4','#f97316'][i]+'77'),
+      borderColor:['#10b981','#3b82f6','#f59e0b','#8b5cf6','#06b6d4','#f97316'][i],
+      borderWidth:1,
+    }))
+  },{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{labels:{color:'#6e8aaa',font:{size:9},boxWidth:8}}},
+    scales:{
+      x:{stacked:true,grid:{display:false},ticks:{color:'#6e8aaa',font:{size:9}}},
+      y:{stacked:true,beginAtZero:true,grid:{color:'rgba(30,47,71,.5)'},ticks:{color:'#6e8aaa',font:{size:9},precision:0}},
+    }
+  });
+
+  // 공종×지역 전환율 테이블
+  const rows = [];
+  for (const tr of trades) {
+    for (const rg of regions) {
+      const srN = all.filter(p=>(p.trade_lv1===tr||p.trade_name_std===tr)&&p.region===rg&&p.types.has('SALES_REPORT')).length;
+      const bnN = all.filter(p=>(p.trade_lv1===tr||p.trade_name_std===tr)&&p.region===rg&&p.types.has('SALES_REPORT')&&p.types.has('BID_NOTICE')).length;
+      if (srN>0) rows.push({trade:tr,region:rg,srN,bnN,pct:+(bnN/srN*100).toFixed(1)});
+    }
+  }
+  rows.sort((a,b)=>b.pct-a.pct);
+  document.getElementById('srConvBody').innerHTML = rows.length
+    ? rows.map(r=>`<tr><td>${esc(r.trade)}</td><td>${esc(r.region)}</td>
+        <td style="font-family:var(--mono)">${r.srN}</td>
+        <td style="font-family:var(--mono)">${r.bnN}</td>
+        <td><span style="font-family:var(--mono);font-weight:700;color:var(--sr)">${r.pct}%</span>
+          <div class="kprog" style="margin-top:3px"><div class="kpf" style="width:${r.pct}%;background:var(--sr)"></div></div>
+        </td>
+      </tr>`).join('')
+    : '<tr><td colspan="5"><div class="empty"><p>데이터 없음</p></div></td></tr>';
+}
+
+/* ══════════════════════════════════════════
+   PT 요청 탭
+══════════════════════════════════════════ */
+function renderPT() {
+  const ptEvs = FILT.filter(d=>d.event_type==='PT');
+  const win   = ptEvs.filter(d=>d.pt_result==='WIN').length;
+  const loss  = ptEvs.filter(d=>d.pt_result==='LOSS').length;
+  const pend  = ptEvs.filter(d=>d.pt_result==='PENDING'||!d.pt_result).length;
+  const tot   = ptEvs.length;
+
+  setText('pt-total', tot.toLocaleString());
+  setText('pt-win',   win.toLocaleString());
+  setText('pt-win-pct', `승률 ${tot>0?(win/tot*100).toFixed(1):0}%`);
+  setText('pt-loss',  loss.toLocaleString());
+  setText('pt-loss-pct', `패률 ${tot>0?(loss/tot*100).toFixed(1):0}%`);
+  setText('pt-pend',  pend.toLocaleString());
+
+  // 공종별 bar
+  const trades = uniq(ptEvs,'trade_lv1');
+  buildChart('ptTradeC','bar',{
+    labels:trades,
+    datasets:[
+      {label:'WIN', data:trades.map(t=>ptEvs.filter(d=>d.trade_lv1===t&&d.pt_result==='WIN').length), backgroundColor:'#22c55e44',borderColor:'#22c55e',borderWidth:2,borderRadius:4},
+      {label:'LOSS',data:trades.map(t=>ptEvs.filter(d=>d.trade_lv1===t&&d.pt_result==='LOSS').length),backgroundColor:'#ef444444',borderColor:'#ef4444',borderWidth:2,borderRadius:4},
+      {label:'대기', data:trades.map(t=>ptEvs.filter(d=>d.trade_lv1===t&&(d.pt_result==='PENDING'||!d.pt_result)).length),backgroundColor:'#f59e0b44',borderColor:'#f59e0b',borderWidth:2,borderRadius:4},
+    ]
+  },{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{labels:{color:'#6e8aaa',font:{size:9},boxWidth:8}}},
+    scales:{
+      x:{grid:{display:false},ticks:{color:'#6e8aaa',font:{size:9}}},
+      y:{beginAtZero:true,grid:{color:'rgba(30,47,71,.5)'},ticks:{color:'#6e8aaa',font:{size:9},precision:0}},
+    }
+  });
+
+  // 승패 도넛
+  buildChart('ptResultC','doughnut',{
+    labels:['WIN','LOSS','대기'],
+    datasets:[{data:[win,loss,pend],backgroundColor:['#22c55e','#ef4444','#f59e0b'],borderWidth:0}]
+  },{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},cutout:'65%'});
+  document.getElementById('ptResultLeg').innerHTML =
+    [['WIN','var(--win)'],['LOSS','var(--loss)'],['대기','var(--pend)']].map(([l,c])=>
+      `<span style="display:flex;align-items:center;gap:4px"><span style="width:8px;height:8px;border-radius:50%;background:${c};display:inline-block"></span>${l}</span>`).join('');
+
+  // 담당자별 승률
+  const owners = uniq(ptEvs,'owner');
+  buildChart('ptOwnerC','bar',{
+    labels:owners,
+    datasets:[{
+      label:'승률(%)',
+      data:owners.map(o=>{
+        const ov=ptEvs.filter(d=>d.owner===o);
+        const w=ov.filter(d=>d.pt_result==='WIN').length;
+        return ov.length>0?+(w/ov.length*100).toFixed(1):0;
+      }),
+      backgroundColor:'#3b82f644',borderColor:'#3b82f6',borderWidth:2,borderRadius:4,
+    }]
+  },{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false}},
+    scales:{
+      x:{grid:{display:false},ticks:{color:'#6e8aaa',font:{size:9}}},
+      y:{beginAtZero:true,max:100,ticks:{color:'#6e8aaa',font:{size:9},callback:v=>v+'%'},grid:{color:'rgba(30,47,71,.5)'}},
+    }
+  });
+
+  renderPtTbl();
+}
+
+function renderPtTbl() {
+  let data = FILT.filter(d=>d.event_type==='PT');
+  const q = document.getElementById('ptSearch').value.trim().toLowerCase();
+  if (q) data=data.filter(d=>
+    (d.site_name_std||'').toLowerCase().includes(q)||
+    (d.trade_name_std||'').toLowerCase().includes(q)||
+    (d.contractor_name_std||'').toLowerCase().includes(q)||
+    (d.owner||'').toLowerCase().includes(q)
+  );
+  const {k,d} = TSORT.pt;
+  data.sort((a,b)=>{let va=a[k]||'',vb=b[k]||''; return va<vb?-d:va>vb?d:0;});
+  const pages=Math.max(1,Math.ceil(data.length/PAGE));
+  if(TPAGE.pt>pages)TPAGE.pt=1;
+  const start=(TPAGE.pt-1)*PAGE;
+  document.getElementById('ptBody').innerHTML = data.slice(start,start+PAGE).map(d=>`
+    <tr class="fi">
+      <td><strong>${esc(d.site_name_std)}</strong></td>
+      <td><span style="font-size:10px;color:var(--tx2)">${esc(d.trade_lv1)}</span><br/>${esc(d.trade_name_std)}</td>
+      <td>${esc(d.contractor_name_std)}</td>
+      <td>${d.contractor_grade?`<span class="grade grade-${d.contractor_grade}">${d.contractor_grade}</span>`:'—'}</td>
+      <td style="font-family:var(--mono);font-size:11px">${d.event_date||'—'}</td>
+      <td>${d.pt_result?`<span class="res res-${d.pt_result}">${d.pt_result}</span>`:'<span class="res res-PENDING">PENDING</span>'}</td>
+      <td>${esc(d.owner)||'—'}</td>
+    </tr>`).join('');
+  renderPager('ptPager', pages, TPAGE.pt, p=>{ TPAGE.pt=p; renderPtTbl(); });
+}
+function sortTbl(tab,k){const s=TSORT[tab];s.d=s.k===k?s.d*-1:1;s.k=k;tab==='pt'?renderPtTbl():renderBnTbl();}
+
+/* ══════════════════════════════════════════
+   견적서 탭
+══════════════════════════════════════════ */
+function renderQuote() {
+  const qtEvs   = FILT.filter(d=>d.event_type==='QUOTE');
+  const draft   = qtEvs.filter(d=>d.quote_version==='DRAFT').length;
+  const final_  = qtEvs.filter(d=>d.quote_version==='FINAL').length;
+  const tot     = qtEvs.length;
+  // 초안→최종 전환 (같은 link_key에 DRAFT & FINAL 둘다 있는 단지)
+  const keys = [...new Set(qtEvs.map(d=>d.link_key||d.site_id))];
+  const draftFinalN = keys.filter(k=>{
+    const kEvs=qtEvs.filter(d=>(d.link_key||d.site_id)===k);
+    return kEvs.some(d=>d.quote_version==='DRAFT') && kEvs.some(d=>d.quote_version==='FINAL');
+  }).length;
+  const draftN = keys.filter(k=>qtEvs.some(d=>(d.link_key||d.site_id)===k&&d.quote_version==='DRAFT')).length;
+
+  setText('qt-total',      tot.toLocaleString());
+  setText('qt-draft',      draft.toLocaleString());
+  setText('qt-final',      final_.toLocaleString());
+  setText('qt-final-pct',  `최종발행율 ${tot>0?(final_/tot*100).toFixed(1):0}%`);
+  setText('qt-draft-conv', draftFinalN.toLocaleString());
+
+  // 등급별 도넛
+  const grades=['A','B','C','D'];
+  const gColors=['#22c55e','#3b82f6','#f59e0b','#ef4444'];
+  buildChart('qtGradeC','doughnut',{
+    labels:grades,
+    datasets:[{data:grades.map(g=>qtEvs.filter(d=>d.contractor_grade===g).length),backgroundColor:gColors,borderWidth:0}]
+  },{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},cutout:'65%'});
+  document.getElementById('qtGradeLeg').innerHTML = grades.map((g,i)=>
+    `<span style="display:flex;align-items:center;gap:3px"><span class="grade grade-${g}">${g}</span></span>`).join('');
+
+  // 등급별 초안→최종 전환율
+  buildChart('qtGradeConvC','bar',{
+    labels:grades,
+    datasets:[{
+      label:'초안→최종(%)',
+      data:grades.map(g=>{
+        const gk=keys.filter(k=>qtEvs.some(d=>(d.link_key||d.site_id)===k&&d.contractor_grade===g&&d.quote_version==='DRAFT'));
+        const fin=gk.filter(k=>qtEvs.some(d=>(d.link_key||d.site_id)===k&&d.contractor_grade===g&&d.quote_version==='FINAL'));
+        return gk.length>0?+(fin.length/gk.length*100).toFixed(1):0;
+      }),
+      backgroundColor:gColors.map(c=>c+'44'),borderColor:gColors,borderWidth:2,borderRadius:4,
+    }]
+  },{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false}},
+    scales:{
+      x:{grid:{display:false},ticks:{color:'#6e8aaa',font:{size:10}}},
+      y:{beginAtZero:true,max:100,ticks:{color:'#6e8aaa',font:{size:9},callback:v=>v+'%'},grid:{color:'rgba(30,47,71,.5)'}},
+    }
+  });
+
+  // 월별 견적 추이
+  const months=uniqSorted(qtEvs,'event_date','slice',7);
+  buildChart('qtMonthC','line',{
+    labels:months,
+    datasets:[
+      {label:'초안',data:months.map(m=>qtEvs.filter(d=>d.event_date?.startsWith(m)&&d.quote_version==='DRAFT').length),borderColor:'#f59e0b',backgroundColor:'#f59e0b22',tension:.4,fill:false,pointRadius:3},
+      {label:'최종',data:months.map(m=>qtEvs.filter(d=>d.event_date?.startsWith(m)&&d.quote_version==='FINAL').length),borderColor:'#22c55e',backgroundColor:'#22c55e22',tension:.4,fill:false,pointRadius:3},
+    ]
+  },{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{labels:{color:'#6e8aaa',font:{size:10},boxWidth:8}}},
+    scales:{
+      x:{grid:{color:'rgba(30,47,71,.5)'},ticks:{color:'#6e8aaa',font:{size:9}}},
+      y:{beginAtZero:true,grid:{color:'rgba(30,47,71,.5)'},ticks:{color:'#6e8aaa',font:{size:9},precision:0}},
+    }
+  });
+
+  // 단지별 이력 테이블
+  const projKeys = [...new Set(qtEvs.map(d=>d.link_key||d.site_id))];
+  document.getElementById('qtBody').innerHTML = projKeys.map(k=>{
+    const kevs=qtEvs.filter(d=>(d.link_key||d.site_id)===k);
+    const first=kevs[0];
+    const hasDraft=kevs.some(d=>d.quote_version==='DRAFT');
+    const hasFinal=kevs.some(d=>d.quote_version==='FINAL');
+    return `<tr>
+      <td><strong>${esc(first.site_name_std)}</strong></td>
+      <td>${esc(first.contractor_name_std)}</td>
+      <td>${first.contractor_grade?`<span class="grade grade-${first.contractor_grade}">${first.contractor_grade}</span>`:'—'}</td>
+      <td>${hasDraft?'<span style="color:var(--qt)">✓ 발행</span>':'<span style="color:var(--tx3)">—</span>'}</td>
+      <td>${hasFinal?'<span style="color:var(--win)">✓ 발행</span>':'<span style="color:var(--tx3)">—</span>'}</td>
+      <td>${hasDraft&&hasFinal?'<span style="color:var(--win);font-weight:700">✓</span>':'<span style="color:var(--tx3)">✗</span>'}</td>
+      <td>${esc(first.owner)||'—'}</td>
+    </tr>`;
+  }).join('');
+}
+
+/* ══════════════════════════════════════════
+   소비자 문의 탭
+══════════════════════════════════════════ */
+function renderInquiry() {
+  const ciEvs = FILT.filter(d=>d.event_type==='CONSUMER_INQUIRY');
+  const made  = ciEvs.filter(d=>d.inquiry_made===true).length;
+  const tot   = ciEvs.length;
+  const all   = Object.values(PROJS);
+  // 공고 전환: 소비자문의 있는 프로젝트 중 공고까지 간 것
+  const ciProj = all.filter(p=>p.types.has('CONSUMER_INQUIRY'));
+  const bidN   = ciProj.filter(p=>p.types.has('BID_NOTICE')).length;
+
+  setText('ci-total',    tot.toLocaleString());
+  setText('ci-made',     made.toLocaleString());
+  setText('ci-made-pct', `메이드율 ${tot>0?(made/tot*100).toFixed(1):0}%`);
+  setText('ci-bid',      bidN.toLocaleString());
+  setText('ci-bid-pct',  `전환율 ${ciProj.length>0?(bidN/ciProj.length*100).toFixed(1):0}%`);
+  setText('ci-unmade',   (tot-made).toLocaleString());
+
+  // 공종별
+  const trades=uniq(ciEvs,'trade_lv1');
+  buildChart('ciTradeC','bar',{
+    labels:trades,
+    datasets:[
+      {label:'전체 문의',data:trades.map(t=>ciEvs.filter(d=>d.trade_lv1===t).length),backgroundColor:'#8b5cf644',borderColor:'#8b5cf6',borderWidth:2,borderRadius:4},
+      {label:'메이드',   data:trades.map(t=>ciEvs.filter(d=>d.trade_lv1===t&&d.inquiry_made).length),backgroundColor:'#22c55e44',borderColor:'#22c55e',borderWidth:2,borderRadius:4},
+    ]
+  },{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{labels:{color:'#6e8aaa',font:{size:9},boxWidth:8}}},
+    scales:{
+      x:{grid:{display:false},ticks:{color:'#6e8aaa',font:{size:9}}},
+      y:{beginAtZero:true,grid:{color:'rgba(30,47,71,.5)'},ticks:{color:'#6e8aaa',font:{size:9},precision:0}},
+    }
+  });
+
+  // 담당자별 메이드율
+  const owners=uniq(ciEvs,'owner');
+  buildChart('ciOwnerC','bar',{
+    labels:owners,
+    datasets:[{
+      label:'메이드율(%)',
+      data:owners.map(o=>{
+        const ov=ciEvs.filter(d=>d.owner===o);
+        const m=ov.filter(d=>d.inquiry_made).length;
+        return ov.length>0?+(m/ov.length*100).toFixed(1):0;
+      }),
+      backgroundColor:'#8b5cf644',borderColor:'#8b5cf6',borderWidth:2,borderRadius:4,
+    }]
+  },{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false}},
+    scales:{
+      x:{grid:{display:false},ticks:{color:'#6e8aaa',font:{size:9}}},
+      y:{beginAtZero:true,max:100,ticks:{color:'#6e8aaa',font:{size:9},callback:v=>v+'%'},grid:{color:'rgba(30,47,71,.5)'}},
+    }
+  });
+
+  // 채널별
+  const channels=uniq(ciEvs,'channel');
+  buildChart('ciChannelC','bar',{
+    labels:channels,
+    datasets:[
+      {label:'문의수',  data:channels.map(c=>ciEvs.filter(d=>d.channel===c).length),backgroundColor:'#8b5cf644',borderColor:'#8b5cf6',borderWidth:2,borderRadius:4,yAxisID:'y'},
+      {label:'메이드율%',data:channels.map(c=>{const cv=ciEvs.filter(d=>d.channel===c);const m=cv.filter(d=>d.inquiry_made).length;return cv.length>0?+(m/cv.length*100).toFixed(1):0;}),backgroundColor:'#22c55e44',borderColor:'#22c55e',borderWidth:2,borderRadius:4,yAxisID:'y2'},
+    ]
+  },{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{labels:{color:'#6e8aaa',font:{size:9},boxWidth:8}}},
+    scales:{
+      x:{grid:{display:false},ticks:{color:'#6e8aaa',font:{size:9}}},
+      y:{beginAtZero:true,grid:{color:'rgba(30,47,71,.5)'},ticks:{color:'#6e8aaa',font:{size:9},precision:0}},
+      y2:{position:'right',beginAtZero:true,max:100,ticks:{color:'#22c55e',font:{size:9},callback:v=>v+'%'},grid:{display:false}},
+    }
+  });
+}
+
+/* ══════════════════════════════════════════
+   공고문 탭
+══════════════════════════════════════════ */
+function renderBid() {
+  const bnEvs = FILT.filter(d=>d.event_type==='BID_NOTICE');
+  const win   = bnEvs.filter(d=>d.bid_result==='WIN').length;
+  const loss  = bnEvs.filter(d=>d.bid_result==='LOSS').length;
+  const pend  = bnEvs.filter(d=>d.bid_result==='PENDING'||!d.bid_result).length;
+  const tot   = bnEvs.length;
+  // 선행이력 있는 공고
+  const linked    = bnEvs.filter(d=>d.has_sales_report||d.has_quote||d.has_pt).length;
+  const linkedWin = bnEvs.filter(d=>(d.has_sales_report||d.has_quote||d.has_pt)&&d.bid_result==='WIN').length;
+
+  setText('bn-total',      tot.toLocaleString());
+  setText('bn-win',        win.toLocaleString());
+  setText('bn-win-pct',    `낙찰율 ${tot>0?(win/tot*100).toFixed(1):0}%`);
+  setText('bn-loss',       loss.toLocaleString());
+  setText('bn-loss-pct',   `미낙찰율 ${tot>0?(loss/tot*100).toFixed(1):0}%`);
+  setText('bn-pend',       pend.toLocaleString());
+  setText('bn-linked',     linked.toLocaleString());
+  setText('bn-linked-pct', `전체의 ${tot>0?(linked/tot*100).toFixed(1):0}%`);
+  setText('bn-linked-win', linked>0?(linkedWin/linked*100).toFixed(1)+'%':'—');
+  document.getElementById('bidBadge').textContent = tot;
+
+  // 공종별 공고+낙찰 바
+  const trades=uniq(bnEvs,'trade_lv1');
+  buildChart('bnTradeC','bar',{
+    labels:trades,
+    datasets:[
+      {label:'공고 수',  data:trades.map(t=>bnEvs.filter(d=>d.trade_lv1===t).length),backgroundColor:'#06b6d444',borderColor:'#06b6d4',borderWidth:2,borderRadius:4},
+      {label:'낙찰 수',  data:trades.map(t=>bnEvs.filter(d=>d.trade_lv1===t&&d.bid_result==='WIN').length),backgroundColor:'#22c55e44',borderColor:'#22c55e',borderWidth:2,borderRadius:4},
+    ]
+  },{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{labels:{color:'#6e8aaa',font:{size:9},boxWidth:8}}},
+    scales:{
+      x:{grid:{display:false},ticks:{color:'#6e8aaa',font:{size:9}}},
+      y:{beginAtZero:true,grid:{color:'rgba(30,47,71,.5)'},ticks:{color:'#6e8aaa',font:{size:9},precision:0}},
+    }
+  });
+
+  // 고객등급별
+  const grades=['A','B','C','D'];
+  const gColors=['#22c55e','#3b82f6','#f59e0b','#ef4444'];
+  buildChart('bnGradeC','bar',{
+    labels:grades,
+    datasets:[
+      {label:'공고',  data:grades.map(g=>bnEvs.filter(d=>d.contractor_grade===g).length),backgroundColor:gColors.map(c=>c+'44'),borderColor:gColors,borderWidth:2,borderRadius:4},
+      {label:'낙찰',  data:grades.map(g=>bnEvs.filter(d=>d.contractor_grade===g&&d.bid_result==='WIN').length),backgroundColor:gColors.map(c=>c+'88'),borderColor:gColors,borderWidth:2,borderRadius:4,borderDash:[4,2]},
+    ]
+  },{responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{labels:{color:'#6e8aaa',font:{size:9},boxWidth:8}}},
+    scales:{
+      x:{grid:{display:false},ticks:{color:'#6e8aaa',font:{size:10}}},
+      y:{beginAtZero:true,grid:{color:'rgba(30,47,71,.5)'},ticks:{color:'#6e8aaa',font:{size:9},precision:0}},
+    }
+  });
+
+  renderBnTbl();
+}
+
+function renderBnTbl() {
+  let data = FILT.filter(d=>d.event_type==='BID_NOTICE');
+  const q = document.getElementById('bnSearch').value.trim().toLowerCase();
+  if (q) data=data.filter(d=>
+    (d.site_name_std||'').toLowerCase().includes(q)||
+    (d.trade_name_std||'').toLowerCase().includes(q)||
+    (d.contractor_name_std||'').toLowerCase().includes(q)
+  );
+  const {k,d}=TSORT.bn;
+  data.sort((a,b)=>{let va=a[k]||'',vb=b[k]||''; return va<vb?-d:va>vb?d:0;});
+  const pages=Math.max(1,Math.ceil(data.length/PAGE));
+  if(TPAGE.bn>pages)TPAGE.bn=1;
+  const start=(TPAGE.bn-1)*PAGE;
+  document.getElementById('bnBody').innerHTML = data.slice(start,start+PAGE).map(d=>{
+    const score=(d.has_sales_report?1:0)+(d.has_quote?1:0)+(d.has_pt?1:0);
+    const scoreColor=score===3?'var(--win)':score===2?'var(--qt)':score===1?'var(--pt)':'var(--tx3)';
+    return `<tr class="fi">
+      <td><strong>${esc(d.site_name_std)}</strong></td>
+      <td><span style="font-size:9px;color:var(--tx2)">${esc(d.trade_lv1)}</span><br/>${esc(d.trade_name_std)}</td>
+      <td>${esc(d.contractor_name_std)}</td>
+      <td>${d.contractor_grade?`<span class="grade grade-${d.contractor_grade}">${d.contractor_grade}</span>`:'—'}</td>
+      <td style="font-family:var(--mono);font-size:11px">${d.event_date||'—'}</td>
+      <td>${d.bid_result?`<span class="res res-${d.bid_result}">${d.bid_result==='WIN'?'✓ 낙찰':d.bid_result==='LOSS'?'✗ 미낙찰':'대기'}</span>`:'<span class="res res-PENDING">대기</span>'}</td>
+      <td class="${d.has_sales_report?'l-yes':'l-no'}">${d.has_sales_report?'✓':'—'}</td>
+      <td class="${d.has_quote?'l-yes':'l-no'}">${d.has_quote?'✓':'—'}</td>
+      <td class="${d.has_pt?'l-yes':'l-no'}">${d.has_pt?'✓':'—'}</td>
+      <td style="font-family:var(--mono);font-weight:700;color:${scoreColor};text-align:center">${score}/3</td>
+      <td>${esc(d.owner)||'—'}</td>
+    </tr>`;
+  }).join('');
+  renderPager('bnPager', pages, TPAGE.bn, p=>{ TPAGE.bn=p; renderBnTbl(); });
+}
+
+/* ══════════════════════════════════════════
+   Chart.js 헬퍼
+══════════════════════════════════════════ */
+function buildChart(id,type,data,options) {
+  const ctx=document.getElementById(id); if(!ctx) return;
+  if(CHARTS[id]) CHARTS[id].destroy();
+  CHARTS[id]=new Chart(ctx,{type,data,options});
+}
+
+/* ══════════════════════════════════════════
+   페이지네이션
+══════════════════════════════════════════ */
+function renderPager(id, pages, cur, cb) {
+  const el=document.getElementById(id);
+  if(pages<=1){el.innerHTML='';return;}
+  let h=`<button class="pg" onclick="(${cb.toString()})(${cur-1})" ${cur===1?'disabled':''}>‹</button>`;
+  for(let i=1;i<=pages;i++){
+    if(pages>7&&Math.abs(i-cur)>2&&i!==1&&i!==pages)continue;
+    h+=`<button class="pg ${i===cur?'on':''}" onclick="(${cb.toString()})(${i})">${i}</button>`;
+  }
+  h+=`<button class="pg" onclick="(${cb.toString()})(${cur+1})" ${cur===pages?'disabled':''}>›</button>`;
+  el.innerHTML=h;
+}
+
+/* ══════════════════════════════════════════
+   유틸
+══════════════════════════════════════════ */
+function uniq(arr,field){ return [...new Set(arr.map(d=>d[field]).filter(Boolean))].sort(); }
+function uniqSorted(arr,field,method,n){ return [...new Set(arr.map(d=>d[field]?.[method](0,n)).filter(Boolean))].sort(); }
+function setText(id,val){ const e=document.getElementById(id); if(e) e.textContent=val; }
+function setBar(id,val,max){ const e=document.getElementById(id); if(e) e.style.width=Math.min(val/(max||1)*100,100)+'%'; }
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function st(cls,msg){ const e=document.getElementById('statusBar'); e.textContent=msg; e.className='status-bar '+cls; }
+
+/* ══════════════════════════════════════════
+   샘플 데이터 (v3 스키마 반영)
+══════════════════════════════════════════ */
+function loadSample() {
+  const addD=(base,n)=>{ const d=new Date(base); d.setDate(d.getDate()+n); return d.toISOString().slice(0,10); };
+
+  const SITES=[
+    {id:'S01',name:'반포 자이 1단지',     lv1:'옥상방수',       trade:'옥상 방수',      tc:'TR01', region:'서울 서초'},
+    {id:'S02',name:'마포 래미안 A동',     lv1:'균열보수/재도장', trade:'외벽 균열보수',   tc:'TR02', region:'서울 마포'},
+    {id:'S03',name:'강남 파크뷰 센트럴',  lv1:'지하주차장',     trade:'지하주차장 방수', tc:'TR03', region:'서울 강남'},
+    {id:'S04',name:'송파 헬리오시티 B동', lv1:'아스콘',         trade:'주차장 아스콘',   tc:'TR04', region:'서울 송파'},
+    {id:'S05',name:'여의도 시범 5단지',   lv1:'옥상방수',       trade:'옥상 방수',       tc:'TR01', region:'서울 영등포'},
+    {id:'S06',name:'성수 트리마제',       lv1:'보도블럭',       trade:'보도블럭 교체',   tc:'TR05', region:'서울 성동'},
+    {id:'S07',name:'광명 철산 래미안',    lv1:'복합공종',       trade:'복합 리모델링',   tc:'TR06', region:'경기 광명'},
+    {id:'S08',name:'수원 권선 자이',      lv1:'균열보수/재도장', trade:'외벽 재도장',     tc:'TR02', region:'경기 수원'},
+    {id:'S09',name:'인천 송도 더샵',      lv1:'지하주차장',     trade:'지하방수 보수',   tc:'TR03', region:'인천 연수'},
+    {id:'S10',name:'일산 웨스턴 1단지',   lv1:'옥상방수',       trade:'옥상 방수',       tc:'TR01', region:'경기 고양'},
+  ];
+  const CONTRS=[
+    {id:'C01',name:'(주)한국방수기술', grade:'A'},
+    {id:'C02',name:'현대건설산업(주)', grade:'A'},
+    {id:'C03',name:'신성방수공업(주)', grade:'B'},
+    {id:'C04',name:'대림씨엔에스(주)', grade:'B'},
+    {id:'C05',name:'삼성리모델링(주)', grade:'C'},
+    {id:'C06',name:'중앙방수(주)',     grade:'C'},
+    {id:'C07',name:'한진건설(주)',     grade:'D'},
+  ];
+  const OWNERS  =['홍길동','김철수','이영희','박지훈','최수진'];
+  const CHANNELS=['kakao','email','web','phone','referral'];
+  const REQ_T   =['시공사','건물주','관리사무소','소비자'];
+  const BASES   =['2025-01-10','2025-03-05','2025-06-01','2025-09-15','2026-01-08','2026-02-20','2026-03-01'];
+
+  let evs=[],eid=1;
+  const mk=(et,date,s,c,extra={})=>({
+    event_id:`E${String(eid++).padStart('3','0')}`,
+    event_date:date, event_type:et,
+    channel:CHANNELS[eid%CHANNELS.length],
+    region:s.region,
+    trade_code:s.tc, trade_lv1:s.lv1, trade_name_std:s.trade,
+    contractor_id:c.id, contractor_name_std:c.name, contractor_grade:c.grade,
+    site_id:s.id, site_name_std:s.name,
+    requester_type:REQ_T[eid%REQ_T.length],
+    owner:OWNERS[eid%OWNERS.length],
+    amount_expected:(3+(eid%8))*8000000,
+    link_key:`${s.id}|${s.tc}|${c.id}`,
+    ...extra
+  });
+
+  for(const s of SITES){
+    for(const c of CONTRS){
+      const i=(SITES.indexOf(s)+CONTRS.indexOf(c));
+      if(i%5===4) continue;
+      const base=BASES[i%BASES.length];
+      const off=i*4%45;
+
+      // ① 영업보고 (전체, 항상)
+      evs.push(mk('SALES_REPORT',addD(base,off),s,c));
+
+      // ② PT 요청 (60%) — PT는 별도 채널, 자체진행 시 안 옴
+      if(i%10<6){
+        const ptRes=['WIN','WIN','LOSS','PENDING'][i%4];
+        evs.push(mk('PT',addD(base,off+7),s,c,{pt_result:ptRes}));
+      }
+
+      // ③ 견적서 요청 (옥상방수만, 50%) — DRAFT
+      if(s.lv1==='옥상방수'&&i%10<5){
+        evs.push(mk('QUOTE',addD(base,off+14),s,c,{quote_version:'DRAFT',quote_seq:1}));
+        // FINAL (DRAFT 있는 것 중 70%)
+        if(i%10<4){
+          evs.push(mk('QUOTE',addD(base,off+18),s,c,{quote_version:'FINAL',quote_seq:2}));
+        }
+      }
+
+      // ④ 소비자 문의 (40%)
+      if(i%10<4){
+        const made = i%3!==2;
+        evs.push(mk('CONSUMER_INQUIRY',addD(base,off+10),s,c,{inquiry_made:made}));
+      }
+
+      // ⑤ 입찰공고 (35%) — 선행이력 반영
+      if(i%10<3){
+        const hasSR=true;
+        const hasQt=(s.lv1==='옥상방수'&&i%10<5);
+        const hasPt=(i%10<6);
+        const score=(hasSR?1:0)+(hasQt?1:0)+(hasPt?1:0);
+        const bidRes=score>=2?(['WIN','WIN','LOSS'][i%3]):(['WIN','LOSS','PENDING'][i%3]);
+        evs.push(mk('BID_NOTICE',addD(base,off+35),s,c,{
+          bid_result:bidRes,
+          bid_amount:bidRes==='WIN'?(3+(i%8))*7500000:undefined,
+          has_sales_report:hasSR,
+          has_quote:hasQt,
+          has_pt:hasPt,
+        }));
+      }
+    }
+  }
+
+  document.getElementById('jsonIn').value=JSON.stringify(evs,null,2);
+  load(evs);
+}
+
+/* ══════════════════════════════════════════
+   초기화
+══════════════════════════════════════════ */
+document.addEventListener('DOMContentLoaded', () => {
+  renderAll();
+});
+</script>
+</body>
+</html>
